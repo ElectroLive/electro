@@ -187,13 +187,19 @@ export async function refreshAccessToken(
 
 async function safeErrorDetail(res: Response): Promise<string> {
   try {
-    const body = await res.json();
-    return (
-      body?.error_description ||
-      body?.error?.message ||
-      body?.error ||
-      `HTTP ${res.status}`
-    );
+    const text = await res.text();
+    try {
+      const body = JSON.parse(text);
+      return (
+        body?.error_description ||
+        body?.error?.message ||
+        (typeof body?.error === "string" ? body.error : "") ||
+        text ||
+        `HTTP ${res.status}`
+      );
+    } catch {
+      return text || `HTTP ${res.status}`;
+    }
   } catch {
     return `HTTP ${res.status}`;
   }

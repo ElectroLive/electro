@@ -60,6 +60,21 @@ export async function GET(request: NextRequest) {
       clearSpotifySession(response);
       return response;
     }
+    if (err instanceof SpotifyApiError && err.status === 403) {
+      // New Spotify apps run in Development Mode: only accounts added under the
+      // app's User Management can read data. A valid token still 403s otherwise.
+      console.error(
+        "[playlists] Spotify 403 — account likely not on the app's Development Mode allowlist",
+        err,
+      );
+      return NextResponse.json(
+        {
+          error:
+            "Spotify blocked access to your playlists. New Spotify apps start in Development Mode and only work for accounts added under the app's User Management in the Spotify dashboard. Add your Spotify account there, then try again.",
+        },
+        { status: 403 },
+      );
+    }
     console.error("[playlists] failed to load playlists", err);
     return NextResponse.json(
       { error: "Could not load your playlists. Please try again." },
