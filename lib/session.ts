@@ -72,3 +72,46 @@ export function readOAuthState(request: NextRequest): string | null {
 export function clearOAuthState(response: NextResponse): void {
   response.cookies.set(STATE_COOKIE, "", { ...baseCookieOptions, maxAge: 0 });
 }
+
+// ---- Apple Music user session -----------------------------------------------
+// The Music User Token from MusicKit JS `authorize()`, plus the storefront we
+// resolved from it. Same cookie policy as Spotify's. Apple's user tokens are
+// long-lived (months), so the cookie matches the Spotify session length.
+
+const APPLE_COOKIE = "electro_apple";
+
+export interface AppleSession {
+  userToken: string;
+  storefront: string; // e.g. "us"
+}
+
+export function readAppleSession(request: NextRequest): AppleSession | null {
+  const raw = request.cookies.get(APPLE_COOKIE)?.value;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppleSession>;
+    if (
+      typeof parsed.userToken === "string" &&
+      typeof parsed.storefront === "string"
+    ) {
+      return parsed as AppleSession;
+    }
+  } catch {
+    // Malformed cookie → treat as "not connected".
+  }
+  return null;
+}
+
+export function writeAppleSession(
+  response: NextResponse,
+  session: AppleSession,
+): void {
+  response.cookies.set(APPLE_COOKIE, JSON.stringify(session), {
+    ...baseCookieOptions,
+    maxAge: SESSION_MAX_AGE,
+  });
+}
+
+export function clearAppleSession(response: NextResponse): void {
+  response.cookies.set(APPLE_COOKIE, "", { ...baseCookieOptions, maxAge: 0 });
+}

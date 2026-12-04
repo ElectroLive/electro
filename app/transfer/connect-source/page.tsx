@@ -33,11 +33,11 @@ export default async function ConnectSourcePage({
     <main className="flex min-h-[100dvh] flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-sm text-center">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Step 1 of 2
+          Step 1 of 4
         </p>
         <h1 className="mt-3 text-2xl font-semibold">Connect Spotify</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Sign in to Spotify so Electro can see the playlists you want to move.
+          Sign in to Spotify so SWITCH can see the playlists you want to move.
         </p>
 
         {message && (
@@ -60,7 +60,7 @@ export default async function ConnectSourcePage({
         </a>
 
         <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-          We never store your music data. Electro only reads your playlists to
+          We never store your music data. SWITCH only reads your playlists to
           move them — your tokens stay in a secure, session-only cookie and are
           never saved to a database.
         </p>

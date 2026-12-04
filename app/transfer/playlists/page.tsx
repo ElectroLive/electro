@@ -2,10 +2,11 @@
 
 // Screen 4 — the user's Spotify playlists. Fetches the trimmed payload from
 // /api/playlists (a Route Handler so it can refresh + persist tokens), then
-// renders a mobile-first list with cover art, name, and track count. Selecting
-// a playlist to transfer is wired up in a later milestone.
+// renders a mobile-first list with cover art, name, and track count. Tapping a
+// playlist starts the transfer: connect Apple Music (Screen 5) → preview (6).
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -78,9 +79,9 @@ export default function PlaylistsPage() {
     <main className="mx-auto w-full max-w-md px-5 py-8">
       <header className="mb-6">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Step 2 of 2
+          Step 2 of 4
         </p>
-        <h1 className="mt-2 text-2xl font-semibold">Your Spotify playlists</h1>
+        <h1 className="mt-2 text-2xl font-semibold">Pick a playlist to move</h1>
         {state.status === "ready" && (
           <p className="mt-1 text-sm text-muted-foreground">
             Connected as{" "}
@@ -130,7 +131,10 @@ export default function PlaylistsPage() {
           <ul className="flex flex-col gap-2">
             {state.data.playlists.map((playlist) => (
               <li key={playlist.id}>
-                <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                <Link
+                  href={`/transfer/connect-dest?playlist=${encodeURIComponent(playlist.id)}`}
+                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-foreground/20 focus-visible:outline-2 focus-visible:outline-ring"
+                >
                   <PlaylistCover url={playlist.imageUrl} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{playlist.name}</p>
@@ -140,7 +144,10 @@ export default function PlaylistsPage() {
                       {playlist.owner ? ` · ${playlist.owner}` : ""}
                     </p>
                   </div>
-                </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted-foreground">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </Link>
               </li>
             ))}
           </ul>

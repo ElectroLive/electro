@@ -10,6 +10,8 @@
 // later Liked-Songs and transfer milestones — keep this list minimal so the
 // consent screen only asks for what we actually use.
 
+import type { Track } from "./matcher";
+
 export const SPOTIFY_SCOPES = [
   "playlist-read-private",
   "playlist-read-collaborative",
@@ -318,4 +320,112 @@ export async function fetchUserPlaylists(
   }
 
   return playlists;
+}
+
+// ---- Playlist contents (for matching + transfer) ----------------------------
+
+// A playlist's identity, for the preview header and the destination name.
+export interface PlaylistDetails {
+  id: string;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
+  trackCount: number; // Spotify's total — includes local files / unavailable items
+}
+
+interface SpotifyPlaylistDetailsObject {
+  id: string;
+  name: string;
+  description: string | null;
+  images: { url: string }[] | null;
+  external_urls: { spotify?: string } | null;
+  tracks: { total: number } | null;
+}
+
+export async function fetchPlaylistDetails(
+  accessToken: string,
+  playlistId: string,
+): Promise<PlaylistDetails> {
+  const data = await spotifyGet<SpotifyPlaylistDetailsObject>(
+    accessToken,
+    `/playlists/${encodeURIComponent(playlistId)}?fields=id,name,description,images,external_urls,tracks(total)`,
+  );
+  return {
+    id: data.id,
+    name: data.name,
+    description: data.description || null,
+    imageUrl: data.images?.[0]?.url ?? null,
+    spotifyUrl: data.external_urls?.spotify ?? null,
+    trackCount: data.tracks?.total ?? 0,
+  };
+}
+
+// One playlist item as Spotify returns it (trimmed via the `fields` param).
+export interface SpotifyPlaylistItem {
+  track: {
+    id: string | null;
+    name: string;
+    duration_ms: number | null;
+    is_local: boolean;
+    type: "track" | "episode";
+    external_ids: { isrc?: string } | null;
+    artists: { name: string }[] | null;
+    album: { name: string } | null;
+  } | null;
+}
+
+// Converts one playlist item to the matcher's Track. Returns null for items we
+// can't transfer: removed tracks (null), local files (no catalog id / ISRC) and
+// podcast episodes.
+export function spotifyItemToTrack(item: SpotifyPlaylistItem): Track | null {
+  const t = item.track;
+  if (!t || t.is_local || t.type !== "track" || !t.id) return null;
+  return {
+    id: t.id,
+    title: t.name,
+    artists: (t.artists ?? []).map((a) => a.name).filter(Boolean),
+    isrc: t.external_ids?.isrc ?? null,
+    durationMs: t.duration_ms ?? null,
+    album: t.album?.name ?? null,
+  };
+}
+
+const TRACK_PAGE_LIMIT = 100; // Spotify's max page size for playlist items
+const MAX_TRACK_PAGES = 100; // safety cap → 10,000 tracks (Spotify's own ceiling)
+const TRACK_FIELDS =
+  "items(track(id,name,duration_ms,is_local,type,external_ids(isrc),artists(name),album(name))),next";
+
+export interface PlaylistTracks {
+  tracks: Track[];
+  skipped: number; // local files, removed tracks, episodes
+}
+
+// Fetches every item in a playlist, following pagination, and maps them to
+// Tracks. `fields` keeps the payload to exactly what matching needs.
+export async function fetchPlaylistTracks(
+  accessToken: string,
+  playlistId: string,
+): Promise<PlaylistTracks> {
+  const tracks: Track[] = [];
+  let skipped = 0;
+  let nextUrl: string | null =
+    `/playlists/${encodeURIComponent(playlistId)}/tracks?limit=${TRACK_PAGE_LIMIT}&fields=${encodeURIComponent(TRACK_FIELDS)}`;
+  let pages = 0;
+
+  while (nextUrl && pages < MAX_TRACK_PAGES) {
+    const page: SpotifyPagingObject<SpotifyPlaylistItem> = await spotifyGet(
+      accessToken,
+      nextUrl,
+    );
+    for (const item of page.items) {
+      const track = spotifyItemToTrack(item);
+      if (track) tracks.push(track);
+      else skipped++;
+    }
+    nextUrl = page.next;
+    pages++;
+  }
+
+  return { tracks, skipped };
 }
